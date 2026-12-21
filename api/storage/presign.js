@@ -9,6 +9,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const APP_ORIGIN = "https://cloud.ethandigitalacademy.org";
+const ALLOWED_ORIGINS = (process.env.ETHAN_CLOUD_ALLOWED_ORIGINS || APP_ORIGIN).split(",").map((origin) => origin.trim()).filter(Boolean);
 const BUCKET = process.env.NEON_STORAGE_BUCKET || "ethan-cloud-files";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -46,7 +47,7 @@ async function ensureBucketCors() {
       Bucket: BUCKET,
       CORSConfiguration: {
         CORSRules: [{
-          AllowedOrigins: [APP_ORIGIN],
+          AllowedOrigins: ALLOWED_ORIGINS,
           AllowedMethods: ["GET", "HEAD", "PUT"],
           AllowedHeaders: ["*"],
           ExposeHeaders: ["ETag"],
@@ -110,9 +111,9 @@ function userObjectKey(userId, key) {
 
 export default async function handler(req, res) {
   const origin = req.headers.origin || "";
-  if (origin && origin !== APP_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) return send(res, 403, { error: "Origin not allowed." });
   res.setHeader("Vary", "Origin");
-  res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN);
+  res.setHeader("Access-Control-Allow-Origin", origin && ALLOWED_ORIGINS.includes(origin) ? origin : APP_ORIGIN);
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
 
