@@ -29,7 +29,7 @@ try {
 @media(max-width:760px){.fileToolbar{align-items:flex-start;flex-direction:column}.toolbarControls{width:100%}.toolbarSelect{flex:1;min-width:110px}.grid.listView .fileCard{display:block}.grid.listView .fileCard .fileActions{margin-top:10px;justify-content:flex-start}.fileCard .fileActions button{padding:7px 9px}.modalWide{max-height:94vh}.previewBody iframe{height:55vh}.authLinks{flex-direction:row!important}.authLinks button{font-size:11px!important}.dropPanel{padding:34px 22px}}
 @media(max-width:420px){.authLinks{flex-direction:column!important}.toolbarControls{display:grid;grid-template-columns:1fr 1fr;width:100%}.toolbarSelect{min-width:0}.viewToggle{grid-column:1/-1}.fileCard .fileActions button{font-size:10px;padding:6px 7px}}
 </style></head><body>
-<div id="auth" class="auth"><div class="authbox"><section class="authVisual"><div><img src="ethan-cloud-logo.png" alt="Ethan Cloud logo"><h1>ETHAN CLOUD</h1><p>Your independent cloud workspace for documents, learning materials and projects.</p></div><div class="features"><span>✓ Private files by default</span><span>✓ Access from any device</span><span>✓ Built for Ethan Learn, Office and LMS</span></div></section><section class="authForm"><h2 id="authTitle">Welcome back</h2><p id="authIntro">Sign in to your Ethan Cloud workspace.</p><div id="configNotice" class="notice hidden" role="alert"></div><input id="fullName" class="field hidden" type="text" placeholder="Full name" autocomplete="name"><input id="email" class="field" type="email" placeholder="Email address" autocomplete="email"><div class="passwordWrap"><input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="passwordToggle" onclick="togglePassword('password',this)">Show</button></div><input id="confirmPassword" class="field hidden" type="password" placeholder="Confirm password" autocomplete="new-password"><div id="passwordHint" class="authMsg hidden">Use at least 8 characters, including a mix of letters and numbers.</div><button id="authPrimary" class="primary" onclick="submitAuth()">Sign in</button><div class="row authLinks"><button id="authSwitch" class="secondary" style="flex:1" onclick="toggleAuthMode()">Create account</button><button id="forgotBtn" class="secondary" style="flex:1" onclick="forgotPassword()">Forgot password?</button></div><p class="authMsg">Your Ethan Cloud account is independent. No shared identity account is required.</p><p id="authMsg" class="authMsg" aria-live="polite"></p></section></div></div>
+<div id="auth" class="auth"><div class="authbox"><section class="authVisual"><div><img src="ethan-cloud-logo.png" alt="Ethan Cloud logo"><h1>ETHAN CLOUD</h1><p>Your independent cloud workspace for documents, learning materials and projects.</p></div><div class="features"><span>✓ Private files by default</span><span>✓ Access from any device</span><span>✓ Built for Ethan Learn, Office and LMS</span></div></section><section class="authForm"><h2 id="authTitle">Welcome back</h2><p id="authIntro">Sign in to your Ethan Cloud workspace.</p><div id="configNotice" class="notice hidden" role="alert"></div><input id="fullName" class="field hidden" type="text" placeholder="Full name" autocomplete="name"><input id="email" class="field" type="email" placeholder="Email address" autocomplete="email"><div class="passwordWrap"><input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="passwordToggle" onclick="togglePassword('password',this)">Show</button></div><input id="confirmPassword" class="field hidden" type="password" placeholder="Confirm password" autocomplete="new-password"><input id="verificationCode" class="field hidden" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter email verification code"><button id="resendCode" class="secondary hidden" type="button" onclick="resendVerificationCode()">Resend verification code</button><div id="passwordHint" class="authMsg hidden">Use at least 8 characters, including a mix of letters and numbers.</div><button id="authPrimary" class="primary" onclick="submitAuth()">Sign in</button><div class="row authLinks"><button id="authSwitch" class="secondary" style="flex:1" onclick="toggleAuthMode()">Create account</button><button id="forgotBtn" class="secondary" style="flex:1" onclick="forgotPassword()">Forgot password?</button></div><p class="authMsg">Your Ethan Cloud account is independent. No shared identity account is required.</p><p id="authMsg" class="authMsg" aria-live="polite"></p></section></div></div>
 <header class="topbar"><div class="brand"><button class="menuBtn" onclick="toggleMenu()">☰</button><img class="brand-logo" src="ethan-cloud-logo.png" alt="Ethan Cloud"><span class="brand-word">ETHAN <b>CLOUD</b></span></div><div class="search"><input id="search" placeholder="Search files and folders"><span>⌕</span></div><div class="account"><span id="accountEmail" class="account-email"></span><button id="avatar" class="avatar" onclick="signOut()" title="Sign out">E</button></div></header>
 <div id="overlay" class="overlay" onclick="toggleMenu(false)"></div><div class="shell"><aside id="sidebar"><button class="new" onclick="pickFile();toggleMenu(false)">＋ Upload files</button><div class="nav"><button class="active" onclick="setView('home',this)">⌂ Home</button><button onclick="setView('files',this)">▣ My Files</button><button onclick="setView('recent',this)">◷ Recent</button><button onclick="setView('starred',this)">★ Starred</button><button onclick="setView('trash',this)">▤ Trash</button></div><div class="storage"><small>Storage used</small><div class="bar"><i id="usageBar"></i></div><small id="usageText">0 MB used</small><br><button class="secondary" style="margin-top:12px;width:100%" onclick="signOut()">Sign out</button></div></aside><main><section class="hero compact"><div><h1>Welcome to Ethan Cloud</h1><p>Your secure workspace for files, learning and Ethan apps.</p><div class="purpose">Store once • work across Ethan Office • learn with Ethan Learn • use files with Ethan AI</div></div><div class="heroActions"><button class="upload" onclick="pickFile()">Upload</button><button class="upload alt" onclick="newFolder()">New folder</button></div></section><section id="homeDash" class="homeDash"><div><h2 class="homeTitle">What would you like to do?</h2><div class="quickGrid"><button class="quick" onclick="pickFile()"><span class="qicon">⬆️</span><b>Upload File</b><small>Keep documents, images and projects.</small></button><button class="quick" onclick="newFolder()"><span class="qicon">📁</span><b>New Folder</b><small>Organize your cloud workspace.</small></button><button class="quick" onclick="openApp('office')"><span class="qicon">📝</span><b>Ethan Office</b><small>Create Word, Excel and presentations.</small></button><button class="quick" onclick="openSystemFolder('Learning Materials')"><span class="qicon">🎓</span><b>My Learning</b><small>Keep course materials and assignments.</small></button><button class="quick" onclick="openApp('ai')"><span class="qicon">✨</span><b>Ask Ethan AI</b><small>Open Ethan AI for study and document help.</small></button></div></div><div><h2 class="homeTitle">Ethan ecosystem</h2><div class="ecosystem"><div class="eco"><div>📝</div><div><strong>Ethan Office</strong><span>Create and manage documents.</span></div><button onclick="openApp('office')">Open</button></div><div class="eco"><div>🎓</div><div><strong>Ethan Learn</strong><span>Study courses and learning content.</span></div><button onclick="openApp('learn')">Open</button></div><div class="eco"><div>🏫</div><div><strong>LMS & ERP</strong><span>Courses, enrollment and student services.</span></div><button onclick="openApp('lms')">Open</button></div><div class="eco"><div>✨</div><div><strong>Ethan AI</strong><span>AI search, study and content tools.</span></div><button onclick="openApp('ai')">Open</button></div><div class="eco"><div>☁️</div><div><strong>My Files</strong><span>Your private Ethan workspace.</span></div><button onclick="openMyFiles()">Open</button></div><div class="eco"><div>📂</div><div><strong>Assignments</strong><span>Keep school and course submissions.</span></div><button onclick="openSystemFolder('Assignments')">Open</button></div></div></div></section><div id="fileArea"><div id="crumbs" class="crumbs"></div><div id="fileToolbar" class="fileToolbar"><div class="toolbarLabel">Workspace files</div><div class="toolbarControls"><select id="typeFilter" class="toolbarSelect" aria-label="Filter files"><option value="all">All file types</option><option value="documents">Documents</option><option value="images">Images</option><option value="videos">Videos</option><option value="audio">Audio</option><option value="archives">Archives</option></select><select id="sortBy" class="toolbarSelect" aria-label="Sort files"><option value="updated">Recently updated</option><option value="name">Name A–Z</option><option value="size">Largest first</option><option value="created">Newest first</option><option value="type">File type</option></select><button id="viewToggle" class="secondary viewToggle" onclick="toggleFileLayout()" title="Switch file layout">☷ List view</button></div></div><div class="section-head"><h2 id="folderHeading">Folders</h2><span id="folderCount" class="status"></span></div><div class="grid" id="folders"></div><div class="section-head"><h2 id="fileHeading">My files</h2><span id="status" class="status">Private by default</span></div><div id="files" class="empty">Loading…</div></div><input id="picker" type="file" multiple hidden></main></div><div id="toast" class="toast hidden"></div>
 <div id="resetModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resetTitle"><div class="modalBox"><h3 id="resetTitle">Set a new password</h3><p class="modalHelp">Choose a new password for your Ethan Cloud account.</p><input id="newPassword" class="field" type="password" autocomplete="new-password" placeholder="New password (8+ characters)"><input id="newPassword2" class="field" type="password" autocomplete="new-password" placeholder="Confirm new password"><div class="modalActions"><button class="primary" onclick="saveNewPassword()">Update password</button><button class="secondary" onclick="closeModal('resetModal')">Cancel</button></div><p id="resetMsg" class="authMsg"></p></div></div>
@@ -85,20 +85,34 @@ function authErrorText(error,fallback){
  }
  return raw||fallback||'The authentication request could not be completed. Please try again.';
 }
-function setAuthBusy(on,label){const b=$('authPrimary');b.disabled=on;b.textContent=on?label:(authMode==='signup'?'Create account':'Sign in')}
+function setAuthBusy(on,label){const b=$('authPrimary');b.disabled=on;b.textContent=on?label:(authMode==='signup'?'Create account':authMode==='verify'?'Verify email':'Sign in')}
 function toggleAuthMode(){
  authMode=authMode==='signin'?'signup':'signin';const signup=authMode==='signup';
  $('authTitle').textContent=signup?'Create your Ethan Cloud account':'Welcome back';
  $('authIntro').textContent=signup?'Set up a free, independent account for your private Cloud workspace.':'Sign in to your Ethan Cloud workspace.';
  $('fullName').classList.toggle('hidden',!signup);$('confirmPassword').classList.toggle('hidden',!signup);$('passwordHint').classList.toggle('hidden',!signup);
+ $('password').parentElement.classList.remove('hidden');$('verificationCode').classList.add('hidden');$('resendCode').classList.add('hidden');
  $('authPrimary').textContent=signup?'Create account':'Sign in';$('authSwitch').textContent=signup?'Back to sign in':'Create account';
- $('forgotBtn').classList.toggle('hidden',signup);$('password').autocomplete=signup?'new-password':'current-password';
- $('password').value='';$('confirmPassword').value='';authMessage('');
+ $('authSwitch').classList.remove('hidden');$('forgotBtn').classList.toggle('hidden',signup);$('password').autocomplete=signup?'new-password':'current-password';
+ $('password').value='';$('confirmPassword').value='';$('verificationCode').value='';authMessage('');
 }
 async function submitAuth(){
  if(!sb||!authClient)return authMessage(clientError||'Neon sign-in is unavailable.');
  const email=$('email').value.trim().toLowerCase(),password=$('password').value;
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return authMessage('Enter a valid email address.');
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return authMessage('Enter a valid email address.');
+ if(authMode==='verify'){
+  const otp=$('verificationCode').value.trim();if(!/^\\d{6,8}$/.test(otp))return authMessage('Enter the verification code sent to your email.');
+  setAuthBusy(true,'Verifying code…');
+  try{
+   const {data,error}=await authClient.emailOtp.verifyEmail({email,otp});if(error)throw error;
+   const state=await sb.auth.getSession();if(state.error)throw state.error;
+   user=(state.data&&state.data.session&&state.data.session.user)||(data&&data.user)||null;
+   if(user){authMode='signin';showApp();await refresh();toast('Email verified. Welcome to Ethan Cloud.')}
+   else{authMode='signin';$('verificationCode').classList.add('hidden');$('resendCode').classList.add('hidden');$('password').parentElement.classList.remove('hidden');$('authTitle').textContent='Email verified';$('authIntro').textContent='Your email is verified. Sign in to continue.';$('authPrimary').textContent='Sign in';$('authSwitch').classList.remove('hidden');$('forgotBtn').classList.remove('hidden');authMessage('Email verified successfully. Please sign in.')}
+  }catch(e){authMessage(authErrorText(e,'That code is invalid or expired. Request a new code and try again.'))}
+  finally{setAuthBusy(false)}
+  return;
+ }
  if(!password)return authMessage('Enter your password.');
  authMessage('');setAuthBusy(true,authMode==='signup'?'Creating account…':'Signing in…');
  try{
@@ -113,21 +127,33 @@ async function submitAuth(){
    const state=await sb.auth.getSession();if(state.error)throw state.error;
    user=(state.data&&state.data.session&&state.data.session.user)||null;
    if(user){showApp();await refresh();authMessage('Account created. Your Ethan Cloud workspace is ready.')}
-   else{
-    authMode='signin';$('authTitle').textContent='Welcome back';$('authIntro').textContent='Your account was created. Sign in to open Cloud.';
-    $('fullName').classList.add('hidden');$('confirmPassword').classList.add('hidden');$('passwordHint').classList.add('hidden');
-    $('authPrimary').textContent='Sign in';$('authSwitch').textContent='Create account';
-    authMessage('Account created successfully. Sign in with your new email and password.');
-   }
+   else{showVerificationStep('A verification code has been sent to your email. Enter it below to activate your Ethan Cloud account.')}
   }else{
    const {data,error}=await authClient.signIn.email({email,password});
-   if(error){authMessage(authErrorText(error,'Sign-in failed. Check your email and password.'));return}
+   if(error){
+    const message=String(error.message||error.code||'');
+    if(/not verified|unverified|verify.*email|email.*verification/i.test(message)){showVerificationStep('Your email needs verification. Check your inbox for the verification code, then enter it below.');return}
+    authMessage(authErrorText(error,'Sign-in failed. Check your email and password.'));return
+   }
    user=data&&data.user?data.user:null;
    if(!user){const state=await sb.auth.getSession();if(state.error)throw state.error;user=state.data&&state.data.session?state.data.session.user:null}
    if(user){showApp();await refresh()}else authMessage('Sign-in completed, but the session could not be loaded. Refresh and try again.');
   }
  }catch(e){console.error('Ethan Cloud authentication error:',e);authMessage(authErrorText(e,'Neon authentication could not be reached. Please try again.'))}
  finally{setAuthBusy(false)}
+}
+function showVerificationStep(message){
+ authMode='verify';$('authTitle').textContent='Verify your email';$('authIntro').textContent='Enter the one-time code sent to '+$('email').value.trim()+'.';
+ $('fullName').classList.add('hidden');$('confirmPassword').classList.add('hidden');$('passwordHint').classList.add('hidden');$('password').parentElement.classList.add('hidden');
+ $('verificationCode').classList.remove('hidden');$('resendCode').classList.remove('hidden');$('authPrimary').textContent='Verify email';$('authSwitch').classList.add('hidden');$('forgotBtn').classList.add('hidden');authMessage(message);
+}
+async function resendVerificationCode(){
+ if(!authClient)return authMessage('Email verification is unavailable.');
+ const email=$('email').value.trim().toLowerCase();if(!email)return authMessage('Enter your email address first.');
+ const b=$('resendCode');b.disabled=true;b.textContent='Sending…';
+ try{const {error}=await authClient.emailOtp.sendVerificationOtp({email,type:'email-verification'});if(error)throw error;authMessage('A new verification code has been sent. Check your inbox and spam folder.')}
+ catch(e){authMessage(authErrorText(e,'Could not resend the code. Please wait and try again.'))}
+ finally{b.disabled=false;b.textContent='Resend verification code'}
 }
 async function forgotPassword(){
  if(!authClient)return authMessage(clientError||'Neon password reset is unavailable.');
