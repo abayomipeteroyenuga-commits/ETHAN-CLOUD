@@ -1,12 +1,15 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b33"><meta name="description" content="Ethan Cloud — secure personal and team file storage across the Ethan ecosystem."><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/ethan-cloud-icon.svg" type="image/svg+xml"><title>Ethan Cloud | Secure Workspace</title><script src="config.js"></script>
 <script type="module">
 import { createClient } from "https://esm.sh/@neon/neon-js@latest?bundle";
-import { createAuthClient } from "https://esm.sh/@neon/neon-js@latest/auth?bundle";
 try {
   const config = window.ETHAN_CLOUD_CONFIG || {};
   if (!config.NEON_DATABASE_URL || !config.NEON_AUTH_URL) throw new Error("Neon Cloud configuration is incomplete.");
-  window.ETHAN_NEON_CLIENT = createClient(config.NEON_DATABASE_URL);
-  window.ETHAN_NEON_AUTH_CLIENT = createAuthClient(config.NEON_AUTH_URL);
+  // Use one integrated Neon client so Auth sessions automatically authorize Data API requests.
+  window.ETHAN_NEON_CLIENT = createClient({
+    auth: { url: config.NEON_AUTH_URL },
+    dataApi: { url: config.NEON_DATABASE_URL }
+  });
+  window.ETHAN_NEON_AUTH_CLIENT = window.ETHAN_NEON_CLIENT.auth;
   window.dispatchEvent(new Event("ethan-neon-ready"));
 } catch (error) {
   console.error("Ethan Cloud Neon initialisation failed:", error);
@@ -269,8 +272,7 @@ async function openSystemFolder(name){await ensureSystemFolders();const f=allFol
 function pickFile(){$('picker').click()}
 async function storageRequest(payload){
  if(!sb)throw new Error('Sign in to Ethan Cloud first.');
- const {data,error}=await sb.auth.getSession();if(error)throw error;
- const token=data&&data.session?data.session.access_token:null;
+ const token=typeof sb.auth.getJWTToken==='function'?await sb.auth.getJWTToken():null;
  if(!token)throw new Error('Your Cloud session has expired. Sign in again.');
  const response=await fetch('/api/storage/presign',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(payload),cache:'no-store'});
  const result=await response.json().catch(()=>({error:'The storage service returned an invalid response.'}));
