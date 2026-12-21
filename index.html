@@ -99,9 +99,9 @@ function toggleAuthMode(){
 async function submitAuth(){
  if(!sb||!authClient)return authMessage(clientError||'Neon sign-in is unavailable.');
  const email=$('email').value.trim().toLowerCase(),password=$('password').value;
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return authMessage('Enter a valid email address.');
+ if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))return authMessage('Enter a valid email address.');
  if(authMode==='verify'){
-  const otp=$('verificationCode').value.trim();if(!/^\\d{6,8}$/.test(otp))return authMessage('Enter the verification code sent to your email.');
+  const otp=$('verificationCode').value.trim();if(!/^\d{6,8}$/.test(otp))return authMessage('Enter the verification code sent to your email.');
   setAuthBusy(true,'Verifying code…');
   try{
    const {data,error}=await authClient.emailOtp.verifyEmail({email,otp});if(error)throw error;
