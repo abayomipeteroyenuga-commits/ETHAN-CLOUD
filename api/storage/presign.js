@@ -84,20 +84,21 @@ async function getUserId(req) {
     throw error;
   }
 
-  const { payload } = await jwtVerify(match[1], jwks);
+  const token = match[1];
+  const { payload } = await jwtVerify(token, jwks);
   const userId = String(payload.sub || "");
   if (!UUID_RE.test(userId) || payload.role !== "authenticated") {
     const error = new Error("Your Ethan Cloud session is not valid. Sign in again.");
     error.statusCode = 401;
     throw error;
   }
-  return userId;
+  return { userId, token };
 }
 
-function userObjectKey(userId, key) {
-  if (typeof key !== "string" || key.length > 1024 || !key.startsWith(userId + "/")) {
-    const error = new Error("You can only access files in your own Ethan Cloud folder.");
-    error.statusCode = 403;
+function userObjectKey(key) {
+  if (typeof key !== "string" || key.length > 1024) {
+    const error = new Error("The requested storage path is not valid.");
+    error.statusCode = 400;
     throw error;
   }
   const segments = key.split("/");
@@ -107,6 +108,26 @@ function userObjectKey(userId, key) {
     throw error;
   }
   return key;
+}
+
+function dataApiUrl() {
+  const value = process.env.NEON_AUTH_JWKS_URL || "";
+  const parsed = new URL(value);
+  if (!parsed.hostname.includes(".neonauth.")) throw new Error("Neon Data API URL could not be derived.");
+  parsed.hostname = parsed.hostname.replace(".neonauth.", ".apirest.");
+  parsed.pathname = parsed.pathname.replace(/\\/auth\\/\\.well-known\\/jwks\\.json$/, "/rest/v1");
+  return parsed.toString().replace(/\\/$/, "");
+}
+
+async function getAccessibleFile(token, key) {
+  const url = dataApiUrl() + "/cloud_files?select=owner_id,folder_id,storage_path&storage_path=eq." + encodeURIComponent(key) + "&limit=1";
+  const response = await fetch(url, {
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    cache: "no-store"
+  });
+  if (!response.ok) throw new Error("Could not verify access to this shared file.");
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
 }
 
 export default async function handler(req, res) {
@@ -122,12 +143,13 @@ export default async function handler(req, res) {
   if (missing.length) return send(res, 503, { error: "Ethan Cloud storage is not fully configured yet." });
 
   try {
-    const userId = await getUserId(req);
+    const { userId, token } = await getUserId(req);
     const body = await readBody(req);
     const action = String(body.action || "");
-    const key = userObjectKey(userId, body.key);
+    const key = userObjectKey(body.key);
 
     if (action === "upload") {
+      if (!key.startsWith(userId + "/")) return send(res, 403, { error: "New uploads must be stored in your own Ethan Cloud folder." });
       const contentType = String(body.contentType || "application/octet-stream").slice(0, 180);
       if (!/^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/.test(contentType)) {
         return send(res, 400, { error: "The file content type is not valid." });
@@ -147,6 +169,8 @@ export default async function handler(req, res) {
     }
 
     if (action === "download") {
+      const file = await getAccessibleFile(token, key);
+      if (!file) return send(res, 403, { error: "You do not have access to this file or it has been removed." });
       await ensureBucketCors();
       const requested = Number(body.expiresIn) || 600;
       const expiresIn = Math.min(604800, Math.max(60, Math.floor(requested)));
@@ -161,6 +185,8 @@ export default async function handler(req, res) {
     }
 
     if (action === "delete") {
+      const file = await getAccessibleFile(token, key);
+      if (!file || file.owner_id !== userId) return send(res, 403, { error: "Only the file owner can permanently delete this file." });
       await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
       return send(res, 200, { ok: true });
     }
