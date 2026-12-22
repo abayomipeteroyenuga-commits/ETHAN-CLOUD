@@ -262,3 +262,34 @@ END; $$;
 DROP TRIGGER IF EXISTS cloud_shared_file_notify ON public.cloud_files;
 CREATE TRIGGER cloud_shared_file_notify AFTER INSERT ON public.cloud_files
 FOR EACH ROW EXECUTE FUNCTION public.notify_shared_folder_file_added();
+
+
+-- Tighten notification permissions: users can only mark their own notifications read.
+REVOKE UPDATE ON public.cloud_notifications FROM authenticated;
+GRANT UPDATE (is_read) ON public.cloud_notifications TO authenticated;
+
+-- Handle INSERT/UPDATE/DELETE without relying on an unassigned trigger record.
+CREATE OR REPLACE FUNCTION public.notify_folder_membership_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_folder_id uuid; v_member_id uuid; v_folder_name text; v_actor_email text;
+BEGIN
+ IF TG_OP='DELETE' THEN v_folder_id:=OLD.folder_id; v_member_id:=OLD.member_id;
+ ELSE v_folder_id:=NEW.folder_id; v_member_id:=NEW.member_id; END IF;
+ SELECT name INTO v_folder_name FROM public.cloud_folders WHERE id=v_folder_id;
+ SELECT email INTO v_actor_email FROM neon_auth."user" WHERE id=auth.uid();
+ IF TG_OP='INSERT' THEN
+  INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+  VALUES(v_member_id,auth.uid(),v_folder_id,'folder_shared','A folder was shared with you','You now have '||NEW.role||' access to "'||coalesce(v_folder_name,'a folder')||'" from '||coalesce(v_actor_email,'a collaborator')||'.');
+  RETURN NEW;
+ ELSIF TG_OP='UPDATE' THEN
+  IF NEW.role IS DISTINCT FROM OLD.role THEN
+   INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+   VALUES(v_member_id,auth.uid(),v_folder_id,'access_changed','Your folder access changed','Your access to "'||coalesce(v_folder_name,'a folder')||'" is now '||NEW.role||'.');
+  END IF;
+  RETURN NEW;
+ ELSE
+  INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+  VALUES(v_member_id,auth.uid(),v_folder_id,'access_removed','Folder access removed','Your access to "'||coalesce(v_folder_name,'a folder')||'" has been removed.');
+  RETURN OLD;
+ END IF;
+END; $$;
