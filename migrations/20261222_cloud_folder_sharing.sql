@@ -198,3 +198,67 @@ END; $$;
 DROP TRIGGER IF EXISTS cloud_folder_members_activity_log ON public.cloud_folder_members;
 CREATE TRIGGER cloud_folder_members_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.cloud_folder_members
 FOR EACH ROW EXECUTE FUNCTION public.log_cloud_share_activity();
+
+
+-- In-app collaboration notifications. Recipients can only read/update their own notifications.
+CREATE TABLE IF NOT EXISTS public.cloud_notifications (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ recipient_id uuid NOT NULL,
+ actor_id uuid,
+ folder_id uuid,
+ type text NOT NULL,
+ title text NOT NULL,
+ message text NOT NULL,
+ is_read boolean NOT NULL DEFAULT false,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS cloud_notifications_recipient_created_idx ON public.cloud_notifications(recipient_id, created_at DESC);
+ALTER TABLE public.cloud_notifications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cloud_notifications_read_own ON public.cloud_notifications;
+CREATE POLICY cloud_notifications_read_own ON public.cloud_notifications FOR SELECT USING (recipient_id = auth.uid());
+DROP POLICY IF EXISTS cloud_notifications_update_own ON public.cloud_notifications;
+CREATE POLICY cloud_notifications_update_own ON public.cloud_notifications FOR UPDATE USING (recipient_id = auth.uid()) WITH CHECK (recipient_id = auth.uid());
+REVOKE INSERT, DELETE ON public.cloud_notifications FROM authenticated;
+GRANT SELECT, UPDATE ON public.cloud_notifications TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.notify_folder_membership_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_folder_name text; v_actor_email text;
+BEGIN
+ SELECT name INTO v_folder_name FROM public.cloud_folders WHERE id = COALESCE(NEW.folder_id, OLD.folder_id);
+ SELECT email INTO v_actor_email FROM neon_auth."user" WHERE id = auth.uid();
+ IF TG_OP = 'INSERT' THEN
+  INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+  VALUES(NEW.member_id,auth.uid(),NEW.folder_id,'folder_shared','A folder was shared with you','You now have '||NEW.role||' access to "'||coalesce(v_folder_name,'a folder')||'" from '||coalesce(v_actor_email,'a collaborator')||'.');
+  RETURN NEW;
+ ELSIF TG_OP = 'UPDATE' THEN
+  IF NEW.role IS DISTINCT FROM OLD.role THEN
+   INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+   VALUES(NEW.member_id,auth.uid(),NEW.folder_id,'access_changed','Your folder access changed','Your access to "'||coalesce(v_folder_name,'a folder')||'" is now '||NEW.role||'.');
+  END IF;
+  RETURN NEW;
+ ELSE
+  INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+  VALUES(OLD.member_id,auth.uid(),OLD.folder_id,'access_removed','Folder access removed','Your access to "'||coalesce(v_folder_name,'a folder')||'" has been removed.');
+  RETURN OLD;
+ END IF;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_folder_membership_notify ON public.cloud_folder_members;
+CREATE TRIGGER cloud_folder_membership_notify AFTER INSERT OR UPDATE OR DELETE ON public.cloud_folder_members
+FOR EACH ROW EXECUTE FUNCTION public.notify_folder_membership_change();
+
+CREATE OR REPLACE FUNCTION public.notify_shared_folder_file_added()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_folder_name text; v_owner uuid;
+BEGIN
+ IF NEW.folder_id IS NULL THEN RETURN NEW; END IF;
+ SELECT f.name,f.owner_id INTO v_folder_name,v_owner FROM public.cloud_folders f WHERE f.id=NEW.folder_id;
+ INSERT INTO public.cloud_notifications(recipient_id,actor_id,folder_id,type,title,message)
+ SELECT recipients.user_id,auth.uid(),NEW.folder_id,'shared_file_added','A new file was added','"'||NEW.name||'" was added to the shared folder "'||coalesce(v_folder_name,'workspace')||'".'
+ FROM (SELECT v_owner AS user_id UNION SELECT m.member_id FROM public.cloud_folder_members m WHERE m.folder_id=NEW.folder_id) recipients
+ WHERE recipients.user_id IS NOT NULL AND recipients.user_id<>auth.uid();
+ RETURN NEW;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_shared_file_notify ON public.cloud_files;
+CREATE TRIGGER cloud_shared_file_notify AFTER INSERT ON public.cloud_files
+FOR EACH ROW EXECUTE FUNCTION public.notify_shared_folder_file_added();
