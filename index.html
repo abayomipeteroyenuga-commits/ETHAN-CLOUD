@@ -296,7 +296,8 @@ function fileIcon(f){
 function fileCard(f){
  const date=new Date(f.updated_at||f.created_at).toLocaleDateString();
  const membership=allFolderMembers.find(x=>x.folder_id===f.folder_id);
- const parentFolder=allFolders.find(x=>x.id===f.folder_id);\n const canEdit=f.owner_id===user.id||(parentFolder&&parentFolder.owner_id===user.id)||(membership&&membership.role==='editor');
+ const parentFolder=allFolders.find(x=>x.id===f.folder_id);
+ const canEdit=f.owner_id===user.id||(parentFolder&&parentFolder.owner_id===user.id)||(membership&&membership.role==='editor');
  const isOwner=f.owner_id===user.id;
  let actions='';
  if(f.is_trashed){
