@@ -40,7 +40,7 @@ try {
 <script>
 const C=window.ETHAN_CLOUD_CONFIG||{};
 const configReady=!!(C.NEON_DATABASE_URL&&C.NEON_AUTH_URL&&C.BUCKET);
-let sb=window.ETHAN_NEON_CLIENT||null,authClient=window.ETHAN_NEON_AUTH_CLIENT||null,clientError=window.ETHAN_NEON_INIT_ERROR||'',user=null,allFiles=[],allFolders=[],view='home',currentFolder=null,authMode='signin',layoutMode='grid',shareFileId=null,moveFileId=null,activePreviewId=null,refreshPromise=null;
+let sb=window.ETHAN_NEON_CLIENT||null,authClient=window.ETHAN_NEON_AUTH_CLIENT||null,clientError=window.ETHAN_NEON_INIT_ERROR||'',user=null,allFiles=[],allFolders=[],allFolderMembers=[],view='home',currentFolder=null,authMode='signin',layoutMode='grid',shareFileId=null,moveFileId=null,activePreviewId=null,refreshPromise=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
@@ -205,7 +205,7 @@ async function refresh(){
  if(refreshPromise)return refreshPromise;
  refreshPromise=(async()=>{
   $('status').textContent='Loading your workspace…';
-  try{const values=await Promise.all([loadRows('cloud_files'),loadRows('cloud_folders')]);allFiles=values[0];allFolders=values[1];await ensureSystemFolders();render();$('status').textContent='Private by default'}
+  try{const values=await Promise.all([loadRows('cloud_files'),loadRows('cloud_folders'),loadRows('cloud_folder_members')]);allFiles=values[0];allFolders=values[1];allFolderMembers=values[2].filter(x=>x.member_id===user.id);await ensureSystemFolders();render();$('status').textContent='Private by default'}
   catch(e){$('status').textContent=e.message||'Could not load files';toast('Workspace could not be refreshed: '+(e.message||'Please try again.'))}
   finally{refreshPromise=null}
  })();
@@ -295,9 +295,17 @@ function fileIcon(f){
 }
 function fileCard(f){
  const date=new Date(f.updated_at||f.created_at).toLocaleDateString();
- const actions=f.is_trashed
-  ?'<button onclick="trashFile(\''+esc(f.id)+'\',false)">Restore</button><button class="danger" onclick="deleteForever(\''+esc(f.id)+'\')">Delete forever</button>'
-  :'<button onclick="previewFile(\''+esc(f.id)+'\')">Preview</button><button onclick="downloadFile(\''+esc(f.id)+'\')">Download</button><button onclick="openShare(\''+esc(f.id)+'\')">Share</button><button onclick="openMove(\''+esc(f.id)+'\')">Move</button><button onclick="renameFile(\''+esc(f.id)+'\')">Rename</button><button onclick="starFile(\''+esc(f.id)+'\','+(!f.is_starred)+')">'+(f.is_starred?'★ Starred':'☆ Star')+'</button><button class="danger" onclick="trashFile(\''+esc(f.id)+'\',true)">Trash</button>';
+ const membership=allFolderMembers.find(x=>x.folder_id===f.folder_id);
+ const canEdit=f.owner_id===user.id||(membership&&membership.role==='editor');
+ const isOwner=f.owner_id===user.id;
+ let actions='';
+ if(f.is_trashed){
+  actions=(isOwner?'<button onclick="trashFile(\''+esc(f.id)+'\',false)">Restore</button><button class="danger" onclick="deleteForever(\''+esc(f.id)+'\')">Delete forever</button>':'<span class="meta">In trash</span>');
+ }else{
+  actions='<button onclick="previewFile(\''+esc(f.id)+'\')">Preview</button><button onclick="downloadFile(\''+esc(f.id)+'\')">Download</button><button onclick="openShare(\''+esc(f.id)+'\')">Share link</button>';
+  if(canEdit)actions+='<button onclick="openMove(\''+esc(f.id)+'\')">Move</button><button onclick="renameFile(\''+esc(f.id)+'\')">Rename</button><button onclick="starFile(\''+esc(f.id)+'\','+(!f.is_starred)+')">'+(f.is_starred?'★ Starred':'☆ Star')+'</button><button class="danger" onclick="trashFile(\''+esc(f.id)+'\',true)">Trash</button>';
+  else actions+='<span class="meta">View only</span>';
+ }
  return '<article class="fileCard"><div class="fileMain"><div class="icon">'+fileIcon(f)+'</div><div class="fileInfo"><div class="name">'+esc(f.name)+'</div><div class="meta">'+fmt(Number(f.size_bytes||0))+' <span class="metaDot">·</span> '+esc(categoryOf(f))+' <span class="metaDot">·</span> '+date+(f.is_starred?' <span class="metaDot">·</span> ★ Starred':'')+'</div></div></div><div class="fileActions">'+actions+'</div></article>';
 }
 function toggleFileLayout(){layoutMode=layoutMode==='grid'?'list':'grid';render()}
