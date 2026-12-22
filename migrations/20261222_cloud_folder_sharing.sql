@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS public.cloud_folder_members (
   folder_id uuid NOT NULL REFERENCES public.cloud_folders(id) ON DELETE CASCADE,
   owner_id uuid NOT NULL,
   member_id uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  member_email text,
   role text NOT NULL DEFAULT 'viewer' CHECK (role IN ('viewer','editor')),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (folder_id, member_id),
@@ -35,9 +36,9 @@ BEGIN
   SELECT id INTO v_member FROM neon_auth."user" WHERE lower(email) = lower(trim(p_email)) AND "emailVerified" = true LIMIT 1;
   IF v_member IS NULL THEN RAISE EXCEPTION 'No verified Ethan Cloud account was found for that email'; END IF;
   IF v_member = auth.uid() THEN RAISE EXCEPTION 'You already own this folder'; END IF;
-  INSERT INTO public.cloud_folder_members(folder_id, owner_id, member_id, role)
-  VALUES (p_folder_id, auth.uid(), v_member, lower(p_role))
-  ON CONFLICT (folder_id, member_id) DO UPDATE SET role = EXCLUDED.role, owner_id = EXCLUDED.owner_id
+  INSERT INTO public.cloud_folder_members(folder_id, owner_id, member_id, member_email, role)
+  VALUES (p_folder_id, auth.uid(), v_member, lower(trim(p_email)), lower(p_role))
+  ON CONFLICT (folder_id, member_id) DO UPDATE SET role = EXCLUDED.role, owner_id = EXCLUDED.owner_id, member_email = EXCLUDED.member_email
   RETURNING id INTO v_id;
   RETURN v_id;
 END; $$;
@@ -61,3 +62,36 @@ DROP POLICY IF EXISTS cloud_files_select_shared ON public.cloud_files;
 CREATE POLICY cloud_files_select_shared ON public.cloud_files FOR SELECT USING (folder_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = folder_id AND m.member_id = auth.uid()));
 DROP POLICY IF EXISTS cloud_files_update_shared_editors ON public.cloud_files;
 CREATE POLICY cloud_files_update_shared_editors ON public.cloud_files FOR UPDATE USING (folder_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = folder_id AND m.member_id = auth.uid() AND m.role = 'editor')) WITH CHECK (folder_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = folder_id AND m.member_id = auth.uid() AND m.role = 'editor'));
+
+-- Editors may add their own uploads to a shared folder, but viewers cannot.
+DROP POLICY IF EXISTS cloud_files_insert_own ON public.cloud_files;
+CREATE POLICY cloud_files_insert_own ON public.cloud_files FOR INSERT WITH CHECK (
+  owner_id = auth.uid() AND (
+    folder_id IS NULL OR EXISTS (
+      SELECT 1 FROM public.cloud_folders f
+      WHERE f.id = folder_id AND (
+        f.owner_id = auth.uid() OR EXISTS (
+          SELECT 1 FROM public.cloud_folder_members m
+          WHERE m.folder_id = f.id AND m.member_id = auth.uid() AND m.role = 'editor'
+        )
+      )
+    )
+  )
+);
+
+-- Prevent editors from changing the original owner's storage key or ownership.
+CREATE OR REPLACE FUNCTION public.prevent_shared_file_reownership()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = public AS $$
+BEGIN
+  IF OLD.owner_id <> auth.uid() AND (
+    NEW.owner_id IS DISTINCT FROM OLD.owner_id OR
+    NEW.storage_path IS DISTINCT FROM OLD.storage_path
+  ) THEN
+    RAISE EXCEPTION 'Shared collaborators cannot change file ownership or storage location';
+  END IF;
+  RETURN NEW;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_files_prevent_shared_reownership ON public.cloud_files;
+CREATE TRIGGER cloud_files_prevent_shared_reownership
+BEFORE UPDATE ON public.cloud_files
+FOR EACH ROW EXECUTE FUNCTION public.prevent_shared_file_reownership();
