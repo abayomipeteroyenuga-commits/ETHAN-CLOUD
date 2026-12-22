@@ -111,3 +111,90 @@ DROP TRIGGER IF EXISTS cloud_files_prevent_shared_reownership ON public.cloud_fi
 CREATE TRIGGER cloud_files_prevent_shared_reownership
 BEFORE UPDATE ON public.cloud_files
 FOR EACH ROW EXECUTE FUNCTION public.prevent_shared_file_reownership();
+
+
+-- Workspace activity feed. Additive and safe for existing files and folders.
+CREATE TABLE IF NOT EXISTS public.cloud_activity (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL,
+  actor_id uuid,
+  folder_id uuid,
+  action text NOT NULL,
+  item_name text NOT NULL DEFAULT '',
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS cloud_activity_owner_created_idx ON public.cloud_activity(owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS cloud_activity_folder_created_idx ON public.cloud_activity(folder_id, created_at DESC);
+ALTER TABLE public.cloud_activity ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cloud_activity_select_workspace ON public.cloud_activity;
+CREATE POLICY cloud_activity_select_workspace ON public.cloud_activity FOR SELECT USING (
+  owner_id = auth.uid()
+  OR (folder_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.cloud_folder_members m
+    WHERE m.folder_id = cloud_activity.folder_id AND m.member_id = auth.uid()
+  ))
+);
+REVOKE INSERT, UPDATE, DELETE ON public.cloud_activity FROM authenticated;
+GRANT SELECT ON public.cloud_activity TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.log_cloud_file_activity()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_folder uuid; v_owner uuid; v_actor uuid; v_name text; v_action text;
+BEGIN
+  v_actor := auth.uid();
+  IF TG_OP = 'DELETE' THEN v_folder := OLD.folder_id; v_name := OLD.name; v_owner := OLD.owner_id; v_action := 'delete_file';
+  ELSE
+    v_folder := NEW.folder_id; v_name := NEW.name; v_owner := NEW.owner_id;
+    v_action := CASE WHEN TG_OP = 'INSERT' THEN 'upload_file' ELSE 'update_file' END;
+    IF TG_OP = 'UPDATE' THEN
+      IF NEW.name IS DISTINCT FROM OLD.name THEN v_action := 'rename_file'; END IF;
+      IF NEW.folder_id IS DISTINCT FROM OLD.folder_id THEN v_action := 'move_file'; END IF;
+      IF NEW.is_trashed IS DISTINCT FROM OLD.is_trashed THEN v_action := CASE WHEN NEW.is_trashed THEN 'trash_file' ELSE 'restore_file' END; END IF;
+      IF NEW.is_starred IS DISTINCT FROM OLD.is_starred AND NEW.name IS NOT DISTINCT FROM OLD.name AND NEW.folder_id IS NOT DISTINCT FROM OLD.folder_id THEN v_action := 'star_file'; END IF;
+    END IF;
+  END IF;
+  IF v_folder IS NOT NULL THEN SELECT f.owner_id INTO v_owner FROM public.cloud_folders f WHERE f.id = v_folder; END IF;
+  IF v_owner IS NOT NULL THEN
+    INSERT INTO public.cloud_activity(owner_id,actor_id,folder_id,action,item_name)
+    VALUES(v_owner,v_actor,v_folder,v_action,coalesce(v_name,''));
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_files_activity_log ON public.cloud_files;
+CREATE TRIGGER cloud_files_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.cloud_files
+FOR EACH ROW EXECUTE FUNCTION public.log_cloud_file_activity();
+
+CREATE OR REPLACE FUNCTION public.log_cloud_folder_activity()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_actor uuid; v_action text; v_folder uuid; v_owner uuid; v_name text;
+BEGIN
+  v_actor := auth.uid();
+  IF TG_OP = 'DELETE' THEN v_folder := OLD.id; v_owner := OLD.owner_id; v_name := OLD.name; v_action := 'delete_folder';
+  ELSIF TG_OP = 'INSERT' THEN v_folder := NEW.id; v_owner := NEW.owner_id; v_name := NEW.name; v_action := 'create_folder';
+  ELSE v_folder := NEW.id; v_owner := NEW.owner_id; v_name := NEW.name; v_action := CASE WHEN NEW.name IS DISTINCT FROM OLD.name THEN 'rename_folder' ELSE 'update_folder' END;
+  END IF;
+  INSERT INTO public.cloud_activity(owner_id,actor_id,folder_id,action,item_name)
+  VALUES(v_owner,v_actor,v_folder,v_action,coalesce(v_name,''));
+  IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_folders_activity_log ON public.cloud_folders;
+CREATE TRIGGER cloud_folders_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.cloud_folders
+FOR EACH ROW EXECUTE FUNCTION public.log_cloud_folder_activity();
+
+CREATE OR REPLACE FUNCTION public.log_cloud_share_activity()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, neon_auth AS $$
+DECLARE v_actor uuid; v_action text; v_owner uuid; v_folder uuid; v_name text;
+BEGIN
+  v_actor := auth.uid();
+  IF TG_OP = 'DELETE' THEN v_owner := OLD.owner_id; v_folder := OLD.folder_id; v_name := coalesce(OLD.member_email,''); v_action := 'unshare_folder';
+  ELSIF TG_OP = 'INSERT' THEN v_owner := NEW.owner_id; v_folder := NEW.folder_id; v_name := coalesce(NEW.member_email,''); v_action := 'share_folder';
+  ELSE v_owner := NEW.owner_id; v_folder := NEW.folder_id; v_name := coalesce(NEW.member_email,''); v_action := 'change_access';
+  END IF;
+  INSERT INTO public.cloud_activity(owner_id,actor_id,folder_id,action,item_name)
+  VALUES(v_owner,v_actor,v_folder,v_action,v_name);
+  IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END; $$;
+DROP TRIGGER IF EXISTS cloud_folder_members_activity_log ON public.cloud_folder_members;
+CREATE TRIGGER cloud_folder_members_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.cloud_folder_members
+FOR EACH ROW EXECUTE FUNCTION public.log_cloud_share_activity();
