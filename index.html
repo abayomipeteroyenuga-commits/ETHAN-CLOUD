@@ -267,8 +267,8 @@ function renderCrumbs(){
 function folderCard(f){
  const isOwner=f.owner_id===user.id;
  const accessLabel=isOwner?'Private folder':'Shared with you';
- const sharingActions=isOwner?'<button onclick="shareFolder(\\''+esc(f.id)+'\\')">Share</button><button onclick="manageFolderSharing(\\''+esc(f.id)+'\\')">Access</button>':'';
- return '<div class="card folderCard" onclick="openFolder(\\''+esc(f.id)+'\\')"><div class="icon">📁</div><div class="name">'+esc(f.name)+'</div><div class="meta">'+accessLabel+' · '+new Date(f.created_at).toLocaleDateString()+'</div><div class="actions" onclick="event.stopPropagation()">'+sharingActions+'<button onclick="renameFolder(\\''+esc(f.id)+'\\')">Rename</button><button class="danger" onclick="deleteFolder(\\''+esc(f.id)+'\\')">Delete</button></div></div>';
+ const sharingActions=isOwner?'<button onclick="shareFolder(\''+esc(f.id)+'\')">Share</button><button onclick="manageFolderSharing(\''+esc(f.id)+'\')">Access</button>':'';
+ return '<div class="card folderCard" onclick="openFolder(\''+esc(f.id)+'\')"><div class="icon">📁</div><div class="name">'+esc(f.name)+'</div><div class="meta">'+accessLabel+' · '+new Date(f.created_at).toLocaleDateString()+'</div><div class="actions" onclick="event.stopPropagation()">'+sharingActions+'<button onclick="renameFolder(\''+esc(f.id)+'\')">Rename</button><button class="danger" onclick="deleteFolder(\''+esc(f.id)+'\')">Delete</button></div></div>';
 }
 async function shareFolder(id){
  const folder=allFolders.find(x=>x.id===id);if(!folder||folder.owner_id!==user.id)return toast('Only the folder owner can share this folder.');
