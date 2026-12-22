@@ -57,19 +57,19 @@ END; $$;
 GRANT EXECUTE ON FUNCTION public.unshare_cloud_folder(uuid,uuid) TO authenticated;
 
 DROP POLICY IF EXISTS cloud_folders_select_shared ON public.cloud_folders;
-CREATE POLICY cloud_folders_select_shared ON public.cloud_folders FOR SELECT USING (EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = id AND m.member_id = auth.uid()));
+CREATE POLICY cloud_folders_select_shared ON public.cloud_folders FOR SELECT USING (EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = cloud_folders.id AND m.member_id = auth.uid()));
 DROP POLICY IF EXISTS cloud_files_select_shared ON public.cloud_files;
 CREATE POLICY cloud_files_select_shared ON public.cloud_files FOR SELECT USING (
   folder_id IS NOT NULL AND (
     EXISTS (SELECT 1 FROM public.cloud_folders f WHERE f.id = folder_id AND f.owner_id = auth.uid())
-    OR EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = folder_id AND m.member_id = auth.uid())
+    OR EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = cloud_files.folder_id AND m.member_id = auth.uid())
   )
 );
 DROP POLICY IF EXISTS cloud_files_update_shared_editors ON public.cloud_files;
 CREATE POLICY cloud_files_update_shared_editors ON public.cloud_files FOR UPDATE USING (
   folder_id IS NOT NULL AND (
     EXISTS (SELECT 1 FROM public.cloud_folders f WHERE f.id = folder_id AND f.owner_id = auth.uid())
-    OR EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = folder_id AND m.member_id = auth.uid() AND m.role = 'editor')
+    OR EXISTS (SELECT 1 FROM public.cloud_folder_members m WHERE m.folder_id = cloud_files.folder_id AND m.member_id = auth.uid() AND m.role = 'editor')
   )
 ) WITH CHECK (
   folder_id IS NOT NULL AND (
