@@ -265,7 +265,30 @@ function renderCrumbs(){
  $('crumbs').innerHTML='<button onclick="openFolder(null)">My Files</button>'+parts.map(f=>'<span>›</span><button onclick="openFolder(\''+esc(f.id)+'\')">'+esc(f.name)+'</button>').join('');
 }
 function folderCard(f){
- return '<div class="card folderCard" onclick="openFolder(\''+esc(f.id)+'\')"><div class="icon">📁</div><div class="name">'+esc(f.name)+'</div><div class="meta">Private folder · '+new Date(f.created_at).toLocaleDateString()+'</div><div class="actions" onclick="event.stopPropagation()"><button onclick="renameFolder(\''+esc(f.id)+'\')">Rename</button><button class="danger" onclick="deleteFolder(\''+esc(f.id)+'\')">Delete</button></div></div>';
+ const isOwner=f.owner_id===user.id;
+ const accessLabel=isOwner?'Private folder':'Shared with you';
+ const sharingActions=isOwner?'<button onclick="shareFolder(\\''+esc(f.id)+'\\')">Share</button><button onclick="manageFolderSharing(\\''+esc(f.id)+'\\')">Access</button>':'';
+ return '<div class="card folderCard" onclick="openFolder(\\''+esc(f.id)+'\\')"><div class="icon">📁</div><div class="name">'+esc(f.name)+'</div><div class="meta">'+accessLabel+' · '+new Date(f.created_at).toLocaleDateString()+'</div><div class="actions" onclick="event.stopPropagation()">'+sharingActions+'<button onclick="renameFolder(\\''+esc(f.id)+'\\')">Rename</button><button class="danger" onclick="deleteFolder(\\''+esc(f.id)+'\\')">Delete</button></div></div>';
+}
+async function shareFolder(id){
+ const folder=allFolders.find(x=>x.id===id);if(!folder||folder.owner_id!==user.id)return toast('Only the folder owner can share this folder.');
+ const email=prompt('Enter the email address of an existing verified Ethan Cloud user:');if(!email||!email.trim())return;
+ const role=(prompt('Choose access: viewer or editor','viewer')||'viewer').trim().toLowerCase();if(!['viewer','editor'].includes(role))return toast('Choose viewer or editor.');
+ try{const {error}=await sb.rpc('share_cloud_folder',{p_folder_id:id,p_email:email.trim(),p_role:role});if(error)throw error;toast('Folder shared with '+email.trim()+' as '+role+'.');await refresh()}
+ catch(e){toast(e.message||'Could not share this folder.')}
+}
+async function manageFolderSharing(id){
+ const folder=allFolders.find(x=>x.id===id);if(!folder||folder.owner_id!==user.id)return toast('Only the folder owner can manage access.');
+ try{
+  const {data,error}=await sb.from('cloud_folder_members').select('member_id,member_email,role').eq('folder_id',id).order('created_at',{ascending:true});if(error)throw error;
+  if(!data||!data.length)return toast('This folder has not been shared yet.');
+  const list=data.map(x=>x.member_email+' — '+x.role).join('\\n');
+  const email=prompt('People with access:\\n'+list+'\\n\\nEnter an email address to remove access, or Cancel to keep sharing:');if(!email||!email.trim())return;
+  const member=data.find(x=>String(x.member_email||'').toLowerCase()===email.trim().toLowerCase());if(!member)return toast('That email is not on this folder.');
+  if(!confirm('Remove '+member.member_email+' from this folder?'))return;
+  const {error:removeError}=await sb.rpc('unshare_cloud_folder',{p_folder_id:id,p_member_id:member.member_id});if(removeError)throw removeError;
+  toast('Folder access removed.');await refresh();
+ }catch(e){toast(e.message||'Could not load folder access.')}
 }
 function fileIcon(f){
  const c=categoryOf(f);return c==='images'?'🖼️':c==='videos'?'🎬':c==='audio'?'🎵':c==='archives'?'🗜️':c==='documents'?(String(f.name).toLowerCase().endsWith('.pdf')?'📕':'📄'):'📦';
