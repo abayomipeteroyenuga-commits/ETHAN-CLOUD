@@ -115,8 +115,9 @@ function dataApiUrl() {
   const parsed = new URL(value);
   if (!parsed.hostname.includes(".neonauth.")) throw new Error("Neon Data API URL could not be derived.");
   parsed.hostname = parsed.hostname.replace(".neonauth.", ".apirest.");
-  parsed.pathname = parsed.pathname.replace(/\\/auth\\/\\.well-known\\/jwks\\.json$/, "/rest/v1");
-  return parsed.toString().replace(/\\/$/, "");
+  parsed.pathname = parsed.pathname.replace(new RegExp("/auth/\\.well-known/jwks\\.json$"), "/rest/v1");
+  const result = parsed.toString();
+  return result.endsWith("/") ? result.slice(0, -1) : result;
 }
 
 async function getAccessibleFile(token, key) {
