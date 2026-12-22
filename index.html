@@ -181,7 +181,7 @@ async function saveNewPassword(){
   closeModal('resetModal');toast('Password updated successfully.');authMessage('Your Ethan Cloud password has been updated.');
  }catch(e){$('resetMsg').textContent=authErrorText(e,'The password could not be updated.')}
 }
-async function signOut(){if(!sb)return;const {error}=await sb.auth.signOut();if(error){toast(error.message);return}user=null;allFiles=[];allFolders=[];currentFolder=null;view='home';$('auth').classList.remove('hidden');$('accountEmail').textContent='';$('files').innerHTML='Sign in to view your files.';toggleMenu(false)}
+async function signOut(){if(!sb)return;const {error}=await sb.auth.signOut();if(error){toast(error.message);return}user=null;allFiles=[];allFolders=[];allFolderMembers=[];currentFolder=null;view='home';$('auth').classList.remove('hidden');$('accountEmail').textContent='';$('files').innerHTML='Sign in to view your files.';toggleMenu(false)}
 async function init(){
  showConfigError();if(!sb||!authClient)return;
  if(typeof sb.auth.onAuthStateChange==='function'){
