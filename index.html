@@ -200,13 +200,13 @@ async function loadRows(table){
  while(true){const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).range(start,start+batch-1);if(error)throw error;const rows=data||[];all.push.apply(all,rows);if(rows.length<batch)break;start+=batch}
  return all;
 }
-async function refresh(){
+async function refresh(quiet=false){
  if(!user||!sb)return;
  if(refreshPromise)return refreshPromise;
  refreshPromise=(async()=>{
-  $('status').textContent='Loading your workspace…';
-  try{const values=await Promise.all([loadRows('cloud_files'),loadRows('cloud_folders'),loadRows('cloud_folder_members')]);allFiles=values[0];allFolders=values[1];allFolderMembers=values[2].filter(x=>x.member_id===user.id);await ensureSystemFolders();render();$('status').textContent='Private by default'}
-  catch(e){$('status').textContent=e.message||'Could not load files';toast('Workspace could not be refreshed: '+(e.message||'Please try again.'))}
+  if(!quiet)$('status').textContent='Loading your workspace…';
+  try{const values=await Promise.all([loadRows('cloud_files'),loadRows('cloud_folders'),loadRows('cloud_folder_members')]);allFiles=values[0];allFolders=values[1];allFolderMembers=values[2].filter(x=>x.member_id===user.id);await ensureSystemFolders();render();if(!quiet)$('status').textContent='Private by default'}
+  catch(e){if(!quiet){$('status').textContent=e.message||'Could not load files';toast('Workspace could not be refreshed: '+(e.message||'Please try again.'))}}
   finally{refreshPromise=null}
  })();
  return refreshPromise;
@@ -459,6 +459,9 @@ document.addEventListener('dragenter',e=>{if(!e.dataTransfer||!Array.from(e.data
 document.addEventListener('dragover',e=>{if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files'))e.preventDefault()});
 document.addEventListener('dragleave',e=>{if(!e.dataTransfer||!Array.from(e.dataTransfer.types||[]).includes('Files'))return;dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)$('dropMask').classList.add('hidden')});
 document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length)return;e.preventDefault();dragDepth=0;$('dropMask').classList.add('hidden');uploadFiles(e.dataTransfer.files)});
+// Keep shared folders in near-real-time sync while the workspace is open.
+window.setInterval(()=>{if(user&&document.visibilityState==='visible')refresh(true)},15000);
+document.addEventListener('visibilitychange',()=>{if(user&&document.visibilityState==='visible')refresh(true)});
 window.addEventListener('ethan-neon-ready',()=>{
  sb=window.ETHAN_NEON_CLIENT||null;authClient=window.ETHAN_NEON_AUTH_CLIENT||null;clientError='';init();
 },{once:true});
