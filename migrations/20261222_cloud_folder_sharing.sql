@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS public.cloud_folder_members (
   UNIQUE (folder_id, member_id),
   CHECK (owner_id <> member_id)
 );
+ALTER TABLE public.cloud_folder_members ADD COLUMN IF NOT EXISTS member_email text;
 CREATE INDEX IF NOT EXISTS cloud_folder_members_member_idx ON public.cloud_folder_members(member_id);
 CREATE INDEX IF NOT EXISTS cloud_folder_members_folder_idx ON public.cloud_folder_members(folder_id);
 ALTER TABLE public.cloud_folder_members ENABLE ROW LEVEL SECURITY;
