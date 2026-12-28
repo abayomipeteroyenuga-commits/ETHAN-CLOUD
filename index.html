@@ -311,8 +311,10 @@ function renderInvitations(){
  el.innerHTML=allInvitations.slice(0,30).map(inv=>{
   const owner=inv.owner_id===user.id,folder=allFolders.find(f=>f.id===inv.folder_id);
   const label=owner?'To: '+inv.invited_email:'Invitation for '+(folder?folder.name:'a shared folder');
-  const action=owner&&inv.status==='pending'?'<button class="secondary" onclick="revokeInvitation(\''+esc(inv.id)+'\')">Revoke</button>':'';
-  return '<div class="activityItem"><div class="activityIcon">✉️</div><div class="activityText"><strong>'+esc(label)+'</strong><span>'+esc(inv.role)+' access · '+esc(inv.status)+' · expires '+new Date(inv.expires_at).toLocaleDateString()+'</span></div>'+action+'</div>';
+  const expired=inv.status==='pending'&&new Date(inv.expires_at).getTime()<=Date.now();
+  const status=expired?'expired':inv.status;
+  const action=owner&&status==='pending'?'<button class="secondary" onclick="revokeInvitation(\''+esc(inv.id)+'\')">Revoke</button>':'';
+  return '<div class="activityItem"><div class="activityIcon">✉️</div><div class="activityText"><strong>'+esc(label)+'</strong><span>'+esc(inv.role)+' access · '+esc(status)+' · expires '+new Date(inv.expires_at).toLocaleDateString()+'</span></div>'+action+'</div>';
  }).join('');
 }
 async function revokeInvitation(id){
