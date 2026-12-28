@@ -9,7 +9,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const APP_ORIGIN = "https://cloud.ethandigitalacademy.org";
-const ALLOWED_ORIGINS = (process.env.ETHAN_CLOUD_ALLOWED_ORIGINS || APP_ORIGIN).split(",").map((origin) => origin.trim()).filter(Boolean);
+const ALLOWED_ORIGINS = [...new Set(["https://cloud.ethandigitalacademy.org", "https://cloud.ethandigitals.org", ...(process.env.ETHAN_CLOUD_ALLOWED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean)])];
 const BUCKET = process.env.NEON_STORAGE_BUCKET || "ethan-cloud-files";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
